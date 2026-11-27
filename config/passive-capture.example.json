@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "period_seconds": 30,
+  "synthetic_only": false,
+  "evcc_url": "http://127.0.0.1:7070",
+  "ha_url": "http://127.0.0.1:8123",
+  "eos_url": "http://127.0.0.1:8503",
+  "battery_name": "db:1",
+  "pv_name": "db:2",
+  "grid_name": "db:3"
+}

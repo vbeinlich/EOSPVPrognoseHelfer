@@ -110,7 +110,8 @@ def validate_mapping(config):
             if unit not in allowed or kind in ("power", "mean_power") and not name.endswith("_wh"):
                 raise EnergyDataError("Unit does not match sensor semantics")
             if source.get("derivation", "direct") not in (
-                    "direct", "derived_counter", "derived_power_left_hold", "derived_interval_mean_power"):
+                    "direct", "derived_counter", "derived_power_left_hold", "derived_interval_mean_power",
+                    "derived_evcc_interval_integral"):
                 raise EnergyDataError("Unknown original interval derivation")
             if kind == "mean_power" or source.get("derivation") == "derived_interval_mean_power":
                 duration = source.get("mean_interval_seconds")
@@ -122,6 +123,10 @@ def validate_mapping(config):
                 raise EnergyDataError("Invalid state sensor semantics")
             if name.endswith("_wh"):
                 ac_energy(1, name, source.get("basis"), config)
+            if source.get("measurement_point") is not None and (
+                    source["measurement_point"] != "pv_inverter_input_dc"
+                    or name != "base_pv_wh" or source.get("basis") != "dc_bus"):
+                raise EnergyDataError("Native PV input needs the measured inverter DC boundary")
             if kind == "power":
                 if source.get("integration") != "left_hold":
                     raise EnergyDataError("Power integration method must be explicit")
@@ -149,6 +154,42 @@ def observations_from_ha(history):
                            "at": record.get("last_updated"), "value": record.get("state"),
                            "unit": record.get("attributes", {}).get("unit_of_measurement"),
                            "original": copy.deepcopy(record)})
+    return result
+
+
+def observations_from_evcc(energy, tariffs, *, received_at):
+    """Project existing evcc 0.318.1 history slots, without recalculating energy.
+
+    AC/DC boundaries and consumer scopes still come from validate_mapping().
+    TariffSlot has start only; its documented duration is 15 minutes. This is
+    interval metadata, never a SoC observation or a proportional energy split.
+    """
+    result = []
+    for series in energy:
+        if series.get("isTemp"):
+            continue
+        group, title = series["group"], series["title"]
+        for row in series["data"]:
+            for field in ("energy", "returnEnergy"):
+                if field in row:
+                    result.append({"entity_id": f"evcc:{group}:{title}:{field}",
+                        "start": row["start"], "end": row["end"], "value": row[field],
+                        "unit": "kWh", "received_at": received_at,
+                        "original": copy.deepcopy(row),
+                        "upstream_derivation": "evcc_integrated_power_rounded_to_Wh"})
+            if group == "grid" and row.get("cost") is not None:
+                result.append({"entity_id": f"evcc:{group}:{title}:cost",
+                    "start": row["start"], "end": row["end"], "value": row["cost"], "unit": "EUR",
+                    "received_at": received_at, "original": copy.deepcopy(row),
+                    "upstream_derivation": "evcc_computed_energy_times_final_price_not_bill"})
+    for row in tariffs:
+        at = timestamp(row["start"], {})
+        for key, entity in (("grid", "evcc:tariff:grid"), ("feedin", "evcc:tariff:feedin")):
+            if row.get(key) is not None:
+                result.append({"entity_id": entity, "start": row["start"],
+                    "end": (at + timedelta(seconds=900)).isoformat(), "value": row[key],
+                    "unit": "EUR/kWh", "received_at": received_at, "original": copy.deepcopy(row),
+                    "interval_end_basis": "evcc_0.318.1_TariffSlot_15min_contract"})
     return result
 
 
@@ -182,6 +223,11 @@ def _series(records, source, config, as_of):
         at = timestamp(raw.get(key), config)
         received = timestamp(raw.get("received_at", raw.get(key)), config)
         finish = timestamp(raw.get("end"), config) if key == "start" else at
+        if "observed_by_utc" in raw:
+            finish = timestamp(raw["observed_by_utc"], config)
+            if (source["kind"] != "state" or source["unit"] != "%"
+                    or not 0 <= (finish-at).total_seconds() <= 15):
+                raise EnergyDataError("Invalid bounded SoC observation")
         if finish > as_of or at > as_of or received > as_of:
             continue
         if raw.get("unit") != source["unit"]:
@@ -234,6 +280,8 @@ def _extract(series, source, left, right, *, point=False):
     times = [r[0] for r in series]
     if point:
         i = bisect.bisect_right(times, left) - 1
+        while i >= 0 and series[i][1] > left:
+            i -= 1
         max_age = source.get("max_age_seconds", 60)
         if not 0 <= number(max_age) <= 60:
             raise EnergyDataError("SOC observation age cannot exceed historical limit")
@@ -295,7 +343,8 @@ def _metric(metric, spec, series, config, left, right, *, point=False):
     failures = []
     # Stable ordering preserves configured preference between equivalent sources.
     for source in sorted(spec["sources"], key=lambda s: max(PRIORITY[s["kind"]],
-                         {"direct": 0, "derived_counter": 1, "derived_interval_mean_power": 2,
+                         {"direct": 0, "derived_counter": 1, "derived_evcc_interval_integral": 1,
+                          "derived_interval_mean_power": 2,
                           "derived_power_left_hold": 3}.get(s.get("derivation"), 0))):
         value, quality, ids, issue = _extract(series[id(source)], source, left, right, point=point)
         if issue:
@@ -312,12 +361,21 @@ def _metric(metric, spec, series, config, left, right, *, point=False):
         if source["unit"] in ("kWh", "kW"):
             value *= 1000
         if metric.endswith("_wh"):
+            detail_energy_wh = value
             value = ac_energy(value, metric, source.get("basis"), config)
             if source.get("basis") == "dc_bus":
                 quality += "+dc_to_ac"
         detail = {"status": quality, "entity_id": source["entity_id"], "records": ids,
                   "original_value": original, "original_unit": source["unit"],
                   "basis": source.get("basis"), "rejected_candidates": failures}
+        if point and ids:
+            original = next(r for r in series[id(source)] if r[3] == ids[0])
+            if original[1] != original[0]:
+                detail["observed_by_utc"] = original[1].isoformat()
+        if metric.endswith("_wh") and source.get("measurement_point") == "pv_inverter_input_dc":
+            if metric != "base_pv_wh" or source.get("basis") != "dc_bus":
+                raise EnergyDataError("Native PV input needs the measured inverter DC boundary")
+            detail["pv_inverter_input_dc_wh"] = detail_energy_wh
         if source["kind"] == "mean_power":
             detail.pop("original_value")  # Integrated Wh is not an original W sample.
             detail["interval_mean_integration"] = {"energy_wh": value,
@@ -364,6 +422,8 @@ def prepare(observations, config, start, end, *, as_of):
                     if not ids and rejected and rejected[0].get("observed_at_utc"):
                         values[label.replace("percent", "at_utc")] = rejected[0]["observed_at_utc"]
                     point_at = values[label.replace("percent", "at_utc")]
+                    if quality[label].get("observed_by_utc"):
+                        values[label.replace("percent", "observed_by_utc")] = quality[label]["observed_by_utc"]
                     values[label.replace("percent", "age_seconds")] = (
                         (at - timestamp(point_at, config)).total_seconds() if point_at else None)
             else:
@@ -457,6 +517,9 @@ def as_actuals(data):
     for r in checked["rows"]:
         identity = {"start_utc": r["start_utc"], "end_utc": r["end_utc"]}
         values = {out: r[key] for key, out in keys.items() if r.get(key) is not None}
+        measured_dc_pv = r["quality"].get("base_pv_wh", {}).get("pv_inverter_input_dc_wh")
+        if measured_dc_pv is not None:
+            values["pv_dc_wh"] = measured_dc_pv
         if dc:
             for key, eff, multiply in (("battery_charge_wh", "inverter_ac_to_dc_efficiency", True),
                                        ("battery_discharge_wh", "inverter_dc_to_ac_efficiency", False)):
@@ -473,10 +536,15 @@ def as_actuals(data):
                           "source_method": r["quality"]["grid_cost_eur"]["status"]})
         for label in ("soc_start_", "soc_end_"):
             if r.get(label + "percent") is not None:
-                points[r[label + "at_utc"]] = r[label + "percent"]
+                value = {"percent": r[label + "percent"]}
+                if r.get(label + "observed_by_utc"):
+                    value["observed_by_utc"] = r[label + "observed_by_utc"]
+                points[r[label + "at_utc"]] = value
     return {"schema_version": 1, "energy_kind": "measured_interval_wh",
             "origin": {"kind": "operator_meter_export", "source_artifact_sha256": checked["source_sha256"],
                        "house_load_scope": "whole_site_including_loadpoints", "pv_basis": "ac",
+                       "pv_dc_basis": "inverter_input_dc" if all(
+                           "pv_dc_wh" in row for row in energy) else "not_measured",
                        "battery_basis": "dc_bus" if dc else "not_converted",
                        "tariff_basis": "retail_final_eur_kwh",
                        # A recorded counter can itself integrate power × tariff.
@@ -484,7 +552,7 @@ def as_actuals(data):
                        "cost_basis": "recorded_grid_purchase_counter_eur" if costs else "not_measured",
                        "manufacturer_standard_mode_confirmed": False},
             "energy": energy, "tariffs": tariffs, "costs": costs,
-            "soc": [{"at_utc": at, "percent": value} for at, value in sorted(points.items())],
+            "soc": [{"at_utc": at, **value} for at, value in sorted(points.items())],
             "measurement_preparation": {"audit": checked["audit"], "data_kind": checked["data_kind"],
                                         "mapping_sha256": checked["mapping_sha256"],
                                         "interval_quality": [{"start_utc": r["start_utc"],

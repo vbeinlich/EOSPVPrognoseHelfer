@@ -87,6 +87,13 @@ class Actuals:
         if any(not 0 <= v <= 100 for _, v in self.soc) or len({t for t, _ in self.soc}) != len(self.soc):
             raise ActualsError("Invalid or duplicate measured SoC")
         self.soc_times = [p[0] for p in self.soc]
+        self.soc_completed = {}
+        for row in points:
+            if "observed_by_utc" in row:
+                start, end = stamp(row["at_utc"]), stamp(row["observed_by_utc"])
+                if not 0 <= (end-start).total_seconds() <= 15 or end > now:
+                    raise ActualsError("Invalid or future bounded SoC read")
+                self.soc_completed[start] = end
         if (any(r[1] > now for r in self.energy + self.costs) or any(t > now for t in self.soc_times)):
             raise ActualsError("Future values cannot be accepted as completed measurements")
 
@@ -151,11 +158,18 @@ class Actuals:
 
     def soc_at(self, at, max_age_seconds=60):
         i = bisect.bisect_right(self.soc_times, at)-1
+        # A successful getter only observed the value somewhere inside its read
+        # window. Do not use a read completing AFTER the requested boundary.
+        while i >= 0 and self.soc_completed.get(self.soc_times[i], self.soc_times[i]) > at:
+            i -= 1
         if i < 0:
             return None, None
         source, value = self.soc[i]
         age = (at-source).total_seconds()
-        return (value, {"source_at_utc": source.isoformat(), "age_seconds": age}) if age <= max_age_seconds else (None, None)
+        provenance = {"source_at_utc": source.isoformat(), "age_seconds": age}
+        if source in self.soc_completed:
+            provenance["observed_by_utc"] = self.soc_completed[source].isoformat()
+        return (value, provenance) if age <= max_age_seconds else (None, None)
 
     def measured_cash_cost(self, start, end):
         """Optional original purchase-cost counter deltas, distinct from energy × price."""

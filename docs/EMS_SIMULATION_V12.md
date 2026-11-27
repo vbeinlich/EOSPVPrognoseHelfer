@@ -6,6 +6,9 @@ aus bestandenem synthetischem Replay.
 
 Die [Datenprüfung für die erste reale Tagesabnahme](EMS_REAL_DAY_ACCEPTANCE.md)
 beschreibt die Untersuchung der Originalquellen und die weiterhin offenen Gates.
+Die historische Suche ist vorläufig beendet. Die
+[passive prospektive Erfassung](EMS_PASSIVE_CAPTURE.md) ergänzt Originaldaten für
+einen neuen Zeitraum; bisherige Befunde und Abnahmegrenzen bleiben erhalten.
 
 ## Bestandsprüfung vor der Implementierung
 

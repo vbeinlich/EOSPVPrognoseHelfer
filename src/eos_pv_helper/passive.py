@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import tempfile
 import time
 from datetime import timedelta
 from pathlib import Path
@@ -56,10 +57,19 @@ def export_originals(store):
             if target.read_bytes() != raw:
                 raise CaptureError("original_export_conflict")
             continue
-        with target.open("xb") as handle:
-            handle.write(raw)
-            handle.flush()
-            os.fsync(handle.fileno())
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as handle:
+                temporary = Path(handle.name)
+                handle.write(raw)
+                handle.flush()
+                os.fsync(handle.fileno())
+            # Publish only complete bytes; a crash cannot leave a partial
+            # original at its final name or replace an existing original.
+            os.link(temporary, target)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
     # This is the local copy's IPC lock, not a manufactured production artifact.
     (destination / "sync.lock").touch(exist_ok=True)
     return destination
@@ -82,8 +92,8 @@ def main(argv=None):
         if args.capture_seconds is not None and not 1 <= args.capture_seconds <= 8*86400:
             raise CaptureError("capture_duration_out_of_bounds")
         store = Store(args.output)
-        with store.writer():
-            offline = bool(args.status or args.export_days or args.export_originals)
+        offline = bool(args.status or args.export_days or args.export_originals)
+        with store.writer(purpose="export" if offline else "capture"):
             if offline:
                 if store.setting("reference_start_utc") is None:
                     raise CaptureError("capture_session_not_initialized")

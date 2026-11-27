@@ -305,5 +305,7 @@ def test_offline_status_does_not_construct_network_readers_or_resolve_source_hos
     monkeypatch.setattr(passive, "utcnow", clock)
     monkeypatch.setattr(passive, "Collector", lambda *a, **kw: pytest.fail("Offline status created a reader"))
     count = len(calls)
-    assert passive.main(["--config", str(path), "--output", str(store.root), "--status"]) == 2
+    with store.writer():
+        # Status/export must not stop the minute recorder during day acceptance.
+        assert passive.main(["--config", str(path), "--output", str(store.root), "--status"]) == 2
     assert len(calls) == count

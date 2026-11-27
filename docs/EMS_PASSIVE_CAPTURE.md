@@ -137,6 +137,8 @@ Der Capture-Monitor gibt selbst keine physikalische Kalibrierung oder Ersparnis 
 Offline können originale Producerdateien materialisiert werden. Ihre Bytes
 bleiben exakt erhalten; fehlende Request-/Claim-Nachweise werden nicht rekonstruiert.
 Das Kopieren allein setzt `historical_binding_verified` ausdrücklich nicht auf wahr.
+Status und Exporte sind neben einer laufenden Erfassung möglich. Dadurch muss
+die minütliche Beobachtung für die Tagesprüfung nicht unterbrochen werden.
 
 ```sh
 python -m eos_pv_helper.passive --config private/capture.local.json \

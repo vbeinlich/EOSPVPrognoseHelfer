@@ -51,9 +51,11 @@ class Store:
         self.db.close()
 
     @contextmanager
-    def writer(self):
+    def writer(self, *, purpose="capture"):
         """One writer, cross-platform; lock release survives process death."""
-        path = self.root / "capture.lock"
+        if purpose not in ("capture", "export"):
+            raise CaptureError("capture_lock_purpose_invalid")
+        path = self.root / (purpose + ".lock")
         if path.is_symlink():
             raise CaptureError("capture_lock_symlink")
         with path.open("a+b") as handle:

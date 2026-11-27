@@ -321,6 +321,23 @@ def test_opt_in_does_not_backfill_an_earlier_success(case):
     assert len(test_sync.writes(case, "POST")) == 1
 
 
+def test_disabling_archiver_keeps_originals_and_claim_without_redispatch(case):
+    """Configuration rollback is separate from reverting image/code/state."""
+    tick(case)
+    path = archive(case)
+    before = path.read_bytes(), path.stat().st_mtime_ns
+    root = Path(case["config"]["output"]["directory"])
+    claims = json.loads((root / "sync-state.json").read_bytes())["events"]
+    calls_before = len(test_sync.writes(case, "POST"))
+    case["config"]["evidence"]["enabled"] = False
+    case["now"] += timedelta(seconds=1)
+    report = tick(case)
+    assert "evidence" not in report
+    assert before == (path.read_bytes(), path.stat().st_mtime_ns)
+    assert json.loads((root / "sync-state.json").read_bytes())["events"] == claims
+    assert len(test_sync.writes(case, "POST")) == calls_before
+
+
 def test_archive_io_failure_is_diagnostic_and_recoverable_without_reoptimization(case, monkeypatch):
     link = evidence.os.link
     def fail(source, target):

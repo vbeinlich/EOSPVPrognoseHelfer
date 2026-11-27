@@ -293,3 +293,17 @@ def test_unknown_evcc_version_is_not_projected_as_audited_interval_energy(case):
     assert "history" not in cycle
     assert "closed_history_unavailable_or_invalid" in cycle["errors"]
     assert cycle["soc"] is None
+
+
+def test_offline_status_does_not_construct_network_readers_or_resolve_source_hosts(case, monkeypatch, tmp_path):
+    from eos_pv_helper import passive
+
+    config, store, clock, calls, http = case
+    Collector(config, store, http=http, clock=clock).tick()
+    path = tmp_path / "private-config.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    monkeypatch.setattr(passive, "utcnow", clock)
+    monkeypatch.setattr(passive, "Collector", lambda *a, **kw: pytest.fail("Offline status created a reader"))
+    count = len(calls)
+    assert passive.main(["--config", str(path), "--output", str(store.root), "--status"]) == 2
+    assert len(calls) == count

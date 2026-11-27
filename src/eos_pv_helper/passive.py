@@ -83,7 +83,14 @@ def main(argv=None):
             raise CaptureError("capture_duration_out_of_bounds")
         store = Store(args.output)
         with store.writer():
-            collector = Collector(config, store)
+            offline = bool(args.status or args.export_days or args.export_originals)
+            if offline:
+                if store.setting("reference_start_utc") is None:
+                    raise CaptureError("capture_session_not_initialized")
+                store.bind("configuration", {k: v for k, v in config.items()
+                    if k not in ("ha_token_file", "evcc_token_file")})
+            else:
+                collector = Collector(config, store)
             if args.export_originals:
                 export_originals(store)
             elif args.export_days:

@@ -399,3 +399,39 @@ def test_worker_health_and_retry_are_visible_and_block_GO(tmp_path):
     assert queue.get(ident)['status']=='retry'
     state.store.close()
     queue.store.close()
+
+
+def test_archived_original_prefix_survives_rolling_forecast_without_filling_future(tmp_path):
+    at=START.replace(hour=7,minute=0)
+    midnight=at.replace(hour=0)
+    start=at+timedelta(minutes=30)
+    service=Service(config(),tmp_path/'service',clock=lambda:at)
+    current={'observed_at':at.isoformat(),
+        'pv':{(at+timedelta(seconds=i*900)).isoformat():0 for i in range(8)},
+        'load':{(at+timedelta(seconds=i*900)).isoformat():400 for i in range(8)},
+        'price':{(midnight+timedelta(seconds=i*900)).isoformat():{'elecprice_marketprice_wh':.0003} for i in range(36)}}
+    with pytest.raises(ValueError,match='prefix_not_yet_captured'):
+        service.runtime_inputs(current,start,4)
+    old=copy.deepcopy(current)
+    old['observed_at']=(at-timedelta(minutes=30)).isoformat()
+    for key in ('pv','load'):
+        old[key]={(midnight+timedelta(seconds=i*900)).isoformat():800 for i in range(36)}
+    sha=service.state.store.object(old)
+    with service.state.db:
+        service.state.db.execute('INSERT INTO forecasts VALUES (?,?)',(old['observed_at'],sha))
+    result,sources=service.runtime_inputs(current,start,4)
+    assert sha in sources
+    assert result['load'][:28]==[200]*28
+    assert result['load'][28:]==[100]*6
+    # A later-received historical revision cannot enter an earlier decision.
+    with service.state.db:
+        service.state.db.execute('UPDATE forecasts SET observed=?',((at+timedelta(seconds=1)).isoformat(),))
+    with pytest.raises(ValueError,match='prefix_not_yet_captured'):
+        service.runtime_inputs(current,start,4)
+    with service.state.db:
+        service.state.db.execute('UPDATE forecasts SET observed=?',(old['observed_at'],))
+    missing=copy.deepcopy(current)
+    missing['load'].pop(start.isoformat())
+    with pytest.raises(ValueError,match='prefix_not_yet_captured'):
+        service.runtime_inputs(missing,start,4)
+    service.close()

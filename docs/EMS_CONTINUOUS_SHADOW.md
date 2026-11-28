@@ -55,6 +55,11 @@ Fehlende Prognosestunden werden nicht verlängert oder mit Null gefüllt. Die na
 Eingaben ab UTC-Tagesmitternacht und schneidet den vergangenen Präfix selbst ab.
 Auch dieser Präfix muss original vorhanden sein; sonst wartet die Optimierung.
 Die Uhr wird dafür nicht künstlich verschoben.
+Bei gleitenden Quellprognosen wird ausschließlich der vergangene native Präfix
+aus bereits vor der Entscheidung empfangenen Original-Snapshots ergänzt und
+mit deren SHA-Bezügen archiviert. Zukunftseingaben kommen aus dem aktuellen
+Snapshot. Ein erstmaliger Start mitten am Tag kann bis zur ersten vollständig
+erfassten UTC-Tagesgrenze warten; fehlende Vergangenheit wird nicht erfunden.
 
 Eine vorab festgelegte **rein virtuelle** Eigenverbrauchsstrategie gilt bei
 fehlenden/rechtzeitig nicht fertiggestellten Plänen. Sie heißt sichtbar Fallback,

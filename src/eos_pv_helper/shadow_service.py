@@ -222,6 +222,34 @@ class Service:
                     job["id"], request, i)
         return {"ac_charge":[0], "dc_charge":[1], "discharge_allowed":[1]}, "standing_virtual_self_consumption_fallback", None, 0
 
+    def runtime_inputs(self, forecast, start, count):
+        """Recover only the unused past native prefix from receipt-time originals."""
+        midnight=start.replace(hour=0,minute=0,second=0,microsecond=0)
+        total=int((start-midnight).total_seconds()/900)+count
+        merged=copy.deepcopy(forecast)
+        sources=[digest(forecast)]
+        try:
+            return self.forecast_slice(merged,midnight,total),sources
+        except ValueError:
+            pass
+        for sha, in self.state.db.execute('SELECT sha FROM forecasts WHERE observed<=? AND observed>=? ORDER BY observed DESC',
+                (forecast['observed_at'],(midnight-timedelta(days=2)).isoformat())):
+            archived=json.loads(self.state.store.read_object(sha))
+            used=False
+            for key in ('pv','load','price'):
+                for at,value in archived[key].items():
+                    if (midnight-timedelta(hours=1)<=stamp(at)<start and value is not None
+                            and merged[key].get(at) is None):
+                        merged[key][at]=value
+                        used=True
+            if used:
+                sources.append(sha)
+                try:
+                    return self.forecast_slice(merged,midnight,total),sources
+                except ValueError:
+                    pass
+        raise ValueError('original_midnight_prefix_not_yet_captured_no_reconstruction')
+
     def projection(self, target):
         v = self.state.get("virtual")
         soc, cursor = v["soc"], stamp(v["cursor"])
@@ -302,7 +330,7 @@ class Service:
                           [feed/1000]*count, controls)
         midnight = start.replace(hour=0, minute=0, second=0, microsecond=0)
         prefix_count = int((start-midnight).total_seconds()/900)
-        runtime = self.forecast_slice(forecast, midnight, prefix_count+count)
+        runtime,prefix_sources = self.runtime_inputs(forecast,start,count)
         # The pinned native API consumes midnight-relative input, then trims to
         # the real start. Missing original prefix points are never zero-padded.
         runtime_series = {"pv_forecast_wh":runtime["pv"], "total_load":runtime["load"],
@@ -310,6 +338,7 @@ class Service:
         request = {"kind":"optimize", "start_utc":start.isoformat(), "observed_at":forecast["observed_at"],
                    "forecast_sha256":digest(forecast), "data":data, "options": options,
                    "forecast_power_resampling":"bounded_original_power_support_max_3600s_not_actual_measurements",
+                   "runtime_prefix_original_sha256s":prefix_sources,
                    "runtime_series":runtime_series}
         self.queue.enqueue("optimize", request, now)
         with self.state.db:

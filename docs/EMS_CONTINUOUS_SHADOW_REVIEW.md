@@ -33,9 +33,9 @@ nicht erweitert.
 
 ## Reproduzierbare Softwareprüfung
 
-- Native Gesamtregression: **1016 bestanden, 1 privater historischer Test
+- Native Gesamtregression: **1017 bestanden, 1 privater historischer Test
   übersprungen, 6 ausdrücklich markierte Optimierungstests separat ausgeschlossen**.
-- Neue fokussierte Gruppe: **25 bestanden**, einschließlich drei echter lokaler
+- Neue fokussierte Gruppe: **26 bestanden**, einschließlich drei echter lokaler
   GENETIC-Fälle. Diese läuft separat mit gesperrtem Netzwerk, schreibgeschützten
   Quellen, UID 10001 und Ressourcenlimits.
 - `scripts/shadow_container_smoke.py`: fertiges Paket einschließlich Queue-CLI,

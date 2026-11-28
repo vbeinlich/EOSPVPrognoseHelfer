@@ -58,6 +58,9 @@ def report(state, queue, config, now):
             "forecast_errors":row["forecast_errors"] if row else None,
             "reference_soc_error_pp":row["calibration"].get("soc_delta_pp") if row else None,
             "reference_grid_delta_wh":row['calibration'].get('grid_import_delta_wh') if row else None,
+            "measurement_status":measured.get('status','NOT_PREPARED'),
+            "measurement_issues":measured.get('issues',[]),
+            "site_balance_error_wh":measured.get('site_balance_error_wh'),
             "quality":"PROVISIONAL" if row else "C_PENDING",
             "fallback":bool(row and row["plan_id"].startswith("standing_")),
             "calibration":row["calibration"]["strict_status"] if row else "NOT_COMPARABLE"})
@@ -134,6 +137,9 @@ def report(state, queue, config, now):
             import_totals[key]=sum(values) if values else None
             import_covered[key]=len(values)
         windows[name] = {"start_utc":start.astimezone(ZoneInfo("UTC")).isoformat(), "end_utc":end.astimezone(ZoneInfo("UTC")).isoformat(), "actual_intervals":len(selected),
+            "measurement_incomplete_or_failed_intervals":sum(r['measurement_status']!='complete' or bool(r['measurement_issues']) for r in selected),
+            "site_balance_failed_intervals":sum(r['site_balance_error_wh'] is not None and abs(r['site_balance_error_wh'])>12.5 for r in selected),
+            "measurement_issue_codes":sorted({issue for r in selected for issue in r['measurement_issues']}),
             "import_cost_eur":import_totals, "import_cost_covered_intervals":import_covered,
             "reference_grid_delta_kwh":delta/1000 if delta is not None else None,
             "reference_grid_delta_percent":100*delta/measured_import if delta is not None and measured_import>0 else None,
@@ -179,6 +185,9 @@ def report(state, queue, config, now):
     week_start = closed_end-timedelta(days=7)
     week = [r for r in series if stamp(r["start_utc"])>=week_start and stamp(r['end_utc'])<=closed_end]
     reasons = []
+    if any(r['measurement_status']!='complete' or r['measurement_issues']
+           or r['site_balance_error_wh'] is None or abs(r['site_balance_error_wh'])>12.5 for r in week):
+        reasons.append('incomplete_or_invalid_measurement_intervals')
     if not worker_fresh:
         reasons.append('native_worker_heartbeat_missing_or_stale')
     if job_counts.get('retry',0):

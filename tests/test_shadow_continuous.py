@@ -350,6 +350,8 @@ def test_partial_costs_and_saving_comparisons_never_assume_missing_tariff_zero(t
     assert window['status']=='PARTIAL'
     assert window['cost_with_fixed_fees_eur']['B'] is None
     assert window['comparisons']['A-B']['energy_eur']==pytest.approx(.02)
+    assert window['measurement_incomplete_or_failed_intervals']==2
+    assert 'incomplete_or_invalid_measurement_intervals' in result['decision']['reasons']
     assert 'minute_device_observation_completeness_missing' in result['decision']['reasons']
     state.store.close()
     queue.store.close()
@@ -360,13 +362,16 @@ def test_import_costs_remain_visible_when_export_contract_is_missing(tmp_path):
     with state.db:
         state.set('started_at',START.isoformat())
     state.fact(START.isoformat(),{'start_utc':START.isoformat(),'end_utc':(START+timedelta(seconds=900)).isoformat(),
-        'grid_import_wh':1000,'grid_export_wh':100,'price_eur_kwh':.3,'prepared':None})
+        'grid_import_wh':1000,'grid_export_wh':100,'price_eur_kwh':.3,
+        'prepared':{'status':'failed','site_balance_error_wh':51,'issues':['site_balance_exceeds_tolerance']}})
     settings=config()
     settings['economics']['feed_in_eur_kwh']=None
     window=report(state,queue,settings,START+timedelta(seconds=900))['windows']['all']
     assert window['energy_cost_eur']['A'] is None
     assert window['import_cost_eur']=={'A':.32,'B':.3,'C':None}
     assert window['import_cost_covered_intervals']=={'A':1,'B':1,'C':0}
+    assert window['site_balance_failed_intervals']==1
+    assert window['measurement_issue_codes']==['site_balance_exceeds_tolerance']
     state.store.close()
     queue.store.close()
 

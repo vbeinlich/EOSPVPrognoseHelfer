@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "interval_seconds": 900,
+  "capture": {
+    "schema_version": 1, "period_seconds": 30, "synthetic_only": false,
+    "evcc_url": "http://evcc:7070", "ha_url": "http://homeassistant:8123",
+    "eos_url": "http://eos:8503", "battery_name": "db:1", "pv_name": "db:2", "grid_name": "db:3"
+  },
+  "energy_mapping_file": null,
+  "grid_import_entity": "evcc:grid:grid:energy",
+  "grid_export_entity": "evcc:grid:grid:returnEnergy",
+  "allow_cached_initial_soc": false,
+  "forecast_pv_basis": "ac_proxy",
+  "pv_proxy_efficiency": null,
+  "strict_calibration_directory": null,
+  "decision": {"model_max_grid_delta_percent": 5, "model_max_soc_MAE_pp": 2, "uncertainty_budget_eur": null},
+  "optimization": {
+    "horizon_hours": 24, "individuals": 40, "generations": 20, "seed": 42,
+    "forecast_max_age_seconds": 900, "forecast_change_fraction": 0.1,
+    "terminal_eur_kwh": 0.32
+  },
+  "economics": {
+    "fixed_import_eur_kwh": 0.32, "feed_in_eur_kwh": null,
+    "fixed_fees_eur_day": {"A": null, "B": null},
+    "wear_eur_kwh": [0, 0.02, 0.04, 0.08]
+  }
+}

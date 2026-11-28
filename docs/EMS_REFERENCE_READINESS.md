@@ -1,5 +1,12 @@
 # EMS v1.2: Zugänge, Archivierungsreview und Shadow-Abnahme
 
+Update 28.11.2026: Fortgeschriebene Statusdateien sind ausdrücklich erlaubt;
+Originalarchive und historische Messdaten bleiben unveränderlich. Die nachfolgende
+ältere Bewertung des wörtlichen Statusdatei-Verbots ist damit historisch überholt.
+Eigene isolierte Optimierungen und der dauerhafte Betrieb werden im
+[neuen Shadow-Ablauf](EMS_CONTINUOUS_SHADOW.md) behandelt. Produktions-POSTs und
+Deployment ohne gesonderte Freigabe bleiben ausgeschlossen.
+
 Dieses Verfahren verwendet den vorhandenen Recorder, den PR30-Datenadapter und
 die native EOS-Vorwärtssimulation. Es installiert nichts, aktiviert keinen
 Zeitplan und startet keine Optimierung. PR #31 bleibt bis zur realen Abnahme Draft.

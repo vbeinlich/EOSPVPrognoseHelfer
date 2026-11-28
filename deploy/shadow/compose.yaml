@@ -1,0 +1,64 @@
+name: ems-shadow
+services:
+  capture:
+    image: ${SHADOW_IMAGE:-ems-shadow:review}
+    build:
+      context: ../..
+      dockerfile: replay-worker/Dockerfile
+      target: shadow
+    entrypoint: [python, -B, -m, eos_pv_helper.shadow_service]
+    command: [--config, /run/shadow/config.json, --data, /data]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 0.5
+    mem_limit: 768m
+    pids_limit: 128
+    restart: unless-stopped
+    tmpfs: [/tmp:rw,nosuid,nodev,size=128m,mode=1777]
+    volumes:
+      - shadow-data:/data
+      - shadow-queue:/data/queue
+      - ${SHADOW_CONFIG_DIRECTORY:?private_configuration_directory_required}:/run/shadow:ro
+    healthcheck:
+      test: [CMD, python, -c, "import json,datetime; d=json.load(open('/data/report.json')); assert (datetime.datetime.now(datetime.timezone.utc)-datetime.datetime.fromisoformat(d['heartbeat'])).total_seconds()<90"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+  compute:
+    image: ${SHADOW_IMAGE:-ems-shadow:review}
+    entrypoint: [python, -B, -m, eos_pv_helper.shadow_native]
+    command: [--queue, /queue, --timeout, "180"]
+    network_mode: none
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1
+    mem_limit: 2g
+    pids_limit: 128
+    restart: unless-stopped
+    tmpfs: [/tmp:rw,exec,nosuid,nodev,size=512m,mode=1777]
+    volumes: [shadow-queue:/queue]
+    healthcheck:
+      test: [CMD, python, -c, "import json,datetime; d=json.load(open('/queue/worker-health.json')); assert (datetime.datetime.now(datetime.timezone.utc)-datetime.datetime.fromisoformat(d['at_utc'])).total_seconds()<240"]
+      interval: 30s
+      timeout: 5s
+      start_period: 240s
+  dashboard:
+    image: nginxinc/nginx-unprivileged@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    entrypoint: [nginx, -g, "daemon off;"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    ports: ["127.0.0.1:3000:3000"]
+    tmpfs: [/tmp:rw,nosuid,nodev,size=32m,mode=1777]
+    volumes:
+      - shadow-data:/data:ro
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+volumes:
+  shadow-data:
+  shadow-queue:

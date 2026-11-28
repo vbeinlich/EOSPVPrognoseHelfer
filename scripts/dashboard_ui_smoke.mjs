@@ -28,6 +28,16 @@ try{
  const check=async expression=>{if(!await evaluate(expression))throw Error('UI assertion failed: '+expression+'; '+JSON.stringify(await evaluate("({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(n=>n.getBoundingClientRect().right>innerWidth+1).slice(0,10).map(n=>[n.tagName,n.id,n.className,n.getBoundingClientRect().right])})")));};
  let loaded=false;for(let i=0;i<100;i++){if(await evaluate("document.querySelectorAll('#slots tr').length===96")){loaded=true;break}await sleep(100)}
  if(!loaded)throw Error('Dashboard did not render: '+errors.join('; '));
+ if(args.includes('--expect-continuous')){
+  await check("document.querySelectorAll('#cs-costs tr').length===3");
+  await check("document.querySelector('#cs-go').textContent.includes('NO_GO')");
+  await check("document.querySelectorAll('#cs-range option').length===5");
+  for(const value of ['yesterday','7d','30d','all','today'])await check("(()=>{const s=document.querySelector('#cs-range');s.value="+JSON.stringify(value)+";s.dispatchEvent(new Event('change'));return document.querySelectorAll('#cs-costs tr').length===3})()");
+  await check("document.querySelector('#cs-flow').textContent.includes('kWh')");
+  await evaluate("{const originalNow=Date.now;Date.now=()=>originalNow()+120000}");
+  await sleep(16000);
+  await check("document.querySelector('#cs-status').textContent.includes('STALE')&&document.querySelector('#cs-go').textContent.includes('NO_GO')");
+ }
  if(args.includes('--expect-shadow')){
   await check("document.querySelector('#ems-shadow-panel')!==null");
   await check("document.querySelectorAll('#shadow-results tr').length===1");

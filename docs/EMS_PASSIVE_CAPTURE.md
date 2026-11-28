@@ -1,5 +1,9 @@
 # EMS v1.2: passive prospektive Erfassung
 
+Für den ab 28.11.2026 beauftragten dauerhaften Betrieb siehe
+[kontinuierlicher Shadow-Dienst](EMS_CONTINUOUS_SHADOW.md). Die folgenden manuellen
+Kommandos bleiben Diagnose-/Exportwerkzeuge und sind kein täglicher Betriebsablauf.
+
 Die historische Kandidatensuche ist vorläufig abgeschlossen. Ihre privaten
 Originale und Berichte werden nicht verändert. Dieses Modul ergänzt die
 Datenerfassung vor dem vorhandenen PR30-Adapter und der nativen PR31-Abnahme;

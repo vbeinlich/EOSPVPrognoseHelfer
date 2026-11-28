@@ -128,12 +128,13 @@ class Store:
             raise CaptureError("capture_cycle_corrupt")
         return json.loads(row[0])
 
-    def cycles(self, *, minimal=False):
+    def cycles(self, *, minimal=False, since=None):
         result = []
         keys = {"started_at_utc", "completed_at_utc", "soc", "history", "archive", "strategy",
                 "history_start_utc", "history_end_utc", "solution_sha256", "synthetic_only"}
         keys.add("errors")
-        for row in self.db.execute("SELECT body,sha FROM cycles ORDER BY id"):
+        query = "SELECT body,sha FROM cycles" + (" WHERE started>=?" if since else "") + " ORDER BY id"
+        for row in self.db.execute(query, (since,) if since else ()):
             value = self.decode_cycle(row)
             result.append({k: v for k, v in value.items() if k in keys} if minimal else value)
         return result

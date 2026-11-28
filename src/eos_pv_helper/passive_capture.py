@@ -159,6 +159,10 @@ class Collector:
     def snapshot(self):
         def select(raw):
             selected = {k: raw[k] for k in STATE_FIELDS if k in raw}
+            # Original price publication is also needed for prospective local
+            # shadow decisions. Never copy arbitrary configuration/credentials.
+            selected["currency"] = raw.get("currency")
+            selected["forecast"] = {"grid": raw.get("forecast", {}).get("grid", [])}
             selected["loadpoints"] = [{k: lp[k] for k in ("title", "chargePower", "name") if k in lp}
                                       for lp in raw.get("loadpoints", [])]
             return selected

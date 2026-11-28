@@ -46,6 +46,12 @@ nicht erweitert.
 - Ruff, Compose-Konfigurationsprüfung und bestehende Codehash-Prüfungen.
   Das eingefrorene bisherige Dashboard-Paket bleibt unverändert.
 
+Ein frischer CI-Build fand eine inzwischen neue transitive lxml-Version. Die
+betroffenen Worker-/Kandidaten-Builds fixieren deshalb die bereits in
+`licenses/embedded-sources.json` geprüfte Version 6.1.3; die strenge Binär-/Quell-
+und Lizenzprüfung bleibt aktiv. Keine Simulation oder produktive Installation
+wird dadurch geändert.
+
 Die CI führt diese Prüfungen zusätzlich zu den bisherigen Unit-, EOS- und
 Replay-/Writer-Jobs aus. Der neue Job `shadow-continuous` ist die ausdrücklich
 freigegebene Ausnahme für lokale netzisolierte Optimierungssuchen.

@@ -2,3 +2,5 @@
 numpy==2.4.6
 scipy==1.17.1
 pydantic==2.14.1
+# Exact binary/source/license mapping already reviewed in embedded-sources.json.
+lxml==6.1.3

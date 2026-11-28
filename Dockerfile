@@ -39,7 +39,7 @@ FROM runtime AS eos-source
 USER root
 ARG EOS_REF=8a8cd43a1915668927eda5504b7de039c2e762b4
 RUN pip install --no-cache-dir \
-    "https://github.com/Akkudoktor-EOS/EOS/archive/${EOS_REF}.tar.gz" \
+    "https://github.com/Akkudoktor-EOS/EOS/archive/${EOS_REF}.tar.gz" 'lxml==6.1.3' \
     && mkdir -p /opt/eos && python -c \
     "import urllib.request; urllib.request.urlretrieve('https://github.com/Akkudoktor-EOS/EOS/archive/${EOS_REF}.tar.gz', '/tmp/eos.tar.gz')" \
     && tar -xzf /tmp/eos.tar.gz --strip-components=1 -C /opt/eos

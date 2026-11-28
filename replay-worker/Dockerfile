@@ -28,6 +28,14 @@ HEALTHCHECK NONE
 ENTRYPOINT ["python", "-B", "-m", "eos_pv_helper.replay_worker"]
 CMD ["--watch", "--poll-seconds", "60"]
 
+# Separate opt-in shadow image, never a replacement of the production helper.
+FROM runtime AS shadow
+USER root
+RUN mkdir -p /data/queue /queue && chown -R 10001:10001 /data /queue \
+    && chmod 0700 /data /data/queue /queue
+USER 10001:10001
+ENTRYPOINT ["python", "-B", "-m", "eos_pv_helper.shadow_service"]
+
 FROM runtime AS test
 USER root
 RUN pip install --no-cache-dir -c /app/constraints.txt '.[test]'

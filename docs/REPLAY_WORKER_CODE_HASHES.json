@@ -3,11 +3,11 @@
   "contains_private_data": false,
   "contract": "eos-pv-helper/replay-worker-code-inventory-v1",
   "files": {
-    ".dockerignore": "46cc2b3e269943464dd0c49018cccd9e6881ad1066043bf39ea9bd1de7bd1bcd",
-    ".github/workflows/test.yaml": "9d104f562580cbc9e387eba1b662af9bb9a3fad6aab2727dd2f915431da5a83c",
-    "replay-worker/Dockerfile": "2182a76c08773297aee96ade1f378d0928a55e83e7c58fddcbf5d921757c47d5",
+    ".dockerignore": "1e47b98d55893ac82fd61b39e0ec3712f1496338ea5d256580d69a0401004481",
+    ".github/workflows/test.yaml": "b0467b6593f46baf6440dc83aec45349c406a6807b206dd1d7ee4ad14f46a9eb",
+    "replay-worker/Dockerfile": "b4cde1f48c754327683aab654bd08520d8442b16b63c3195b1578a2cd1215b85",
     "replay-worker/compose.yaml": "5c6e6c399af629bde8263266a0e34f10e29836599fa04b0280a3c493c0ee1295",
-    "replay-worker/constraints.txt": "fbb593389b46b92051ca8e08393d3cf088782a1f16f6879a71cb7a8784a345e8",
+    "replay-worker/constraints.txt": "f3ddac2029fb744713ecf46533706944318c9e5f09a433bd6caacefb06fe9b5f",
     "scripts/check_replay_worker_hashes.py": "d049871336feaadc21b6f62baa3c7fc7fbf18260f072a1e4b9cb713bc247a69b",
     "scripts/replay_worker_container_smoke.py": "60cec68ef00ebaf04c767bf3da131ef50b0c86051ac2a2349543f03f67de89c1",
     "scripts/replay_worker_fixture.py": "31b458638fdd0bf75b0d5e91aa4845f4a195c09e565d3e1810334e105cd18d38",
@@ -18,7 +18,7 @@
     "src/eos_pv_helper/replay_worker_catalog.py": "e7390a88245b486223dbaf869d7736c6558cdbb565635c0c253a2c67ca22b19f",
     "src/eos_pv_helper/replay_worker_io.py": "32f55e4bfefcf8dc626311133ddf3c8ccbb413362573c64bf018e0b54bc1fc32",
     "src/eos_pv_helper/replay_worker_job.py": "baf39167bf12f6b894a5e94233734c3fe5ec11101d421b5c421e43fdc3c1cde9",
-    "tests/integration/Dockerfile": "2888c92859c1c9c29043950ae44d6642a8b36e3587f914a26cd62d89545855ad"
+    "tests/integration/Dockerfile": "16e7144c3f8d854172b844349c32734a20ea9e0010d3ac69e7705805239c4617"
   },
   "native_revision": "8a8cd43a1915668927eda5504b7de039c2e762b4",
   "production_activation_approved": false

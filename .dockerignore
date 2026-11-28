@@ -17,6 +17,8 @@
 !deploy/
 !deploy/dashboard/
 !deploy/dashboard/**
+!deploy/shadow/
+!deploy/shadow/**
 !docs/release-admin/
 !docs/release-admin/**
 !docs/doctor-export-review/

@@ -15,7 +15,13 @@ def test_all_review_consumers_are_in_one_ci_with_no_optimizer_execution():
     for name in ("doctor_container_smoke.py", "make_evidence_fixture.py", "evidence_container_smoke.py",
                  "plan_inspector_smoke.py", "plan_ui_smoke.mjs"):
         assert name in runs
-    for job in w["jobs"].values():
+    for name,job in w["jobs"].items():
+        if name=='shadow-continuous':
+            shadow_runs='\n'.join(s.get('run','') for s in job['steps'])
+            assert '--network none' in shadow_runs
+            assert 'test_shadow_native.py' in shadow_runs
+            assert 'shadow_container_smoke.py' in shadow_runs
+            continue  # Explicitly authorised isolated local search, never production POSTs.
         assert job["env"]["PYTEST_ADDOPTS"] == '-m "not genetic_execution"'
     assert w["permissions"] == {"contents": "read"}
 

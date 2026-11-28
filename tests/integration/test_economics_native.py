@@ -41,24 +41,70 @@ def test_hand_calculated_hold_vs_self_consumption_and_end_soc_fairness():
     assert result["additional_savings_eur"] == pytest.approx(0, abs=1e-9)
 
 
-def test_losses_and_wear_follow_delivered_dc_energy_once():
-    s = saved(count=2)
+@pytest.mark.parametrize("seconds", [900, 3600])
+def test_losses_and_wear_follow_delivered_dc_energy_once(seconds):
+    s = saved(count=2, seconds=seconds)
+    slot_wh = 1000 * seconds / 3600
     s["parameters"]["pv_battery"].update(initial_soc_percentage=0, min_soc_percentage=0,
         charging_efficiency=.9, discharging_efficiency=.9, max_charge_power_w=1000,
         levelized_cost_of_storage_kwh=.04)
     s["parameters"]["inverter"].update(ac_to_dc_efficiency=.8, dc_to_ac_efficiency=.8,
         max_ac_charge_power_w=1000)
-    s["parameters"]["ems"]["total_load"] = [0, 1000]
+    s["parameters"]["ems"]["total_load"] = [0, slot_wh]
     s["ac_charge"] = [1, 0]
     s["discharge_allowed"] = [0, 1]
     # Project before changing only to obtain the whitelist; populate correct curve domain.
     s["terminal_value"]["curve"] = {"energy_wh": [0, 9360], "value_euro": [0, 2.808]}
     p = cost.project(s)
     r = native.simulate(p, baseline=False, load_scale=1)
-    assert r["slots"][0]["grid_import_wh"] == pytest.approx(1000)
-    assert r["slots"][1]["grid_import_wh"] == pytest.approx(1000-1000*.8*.9*.9*.8)
-    assert sum(x["wear_eur"] for x in r["slots"]) == pytest.approx(1000*.8*.9*.9*.04/1000)
-    assert sum(x["losses_wh"] for x in r["slots"]) == pytest.approx(1000*(1-.8*.9*.9*.8))
+    assert r["slots"][0]["grid_import_wh"] == pytest.approx(slot_wh)
+    assert r["slots"][0]["grid_import_wh"] * 3600 / seconds == pytest.approx(1000)
+    assert r["slots"][1]["grid_import_wh"] == pytest.approx(slot_wh*(1-.8*.9*.9*.8))
+    assert sum(x["wear_eur"] for x in r["slots"]) == pytest.approx(slot_wh*.8*.9*.9*.04/1000)
+    assert sum(x["losses_wh"] for x in r["slots"]) == pytest.approx(slot_wh*(1-.8*.9*.9*.8))
+
+
+def test_synthetic_quarter_prices_and_load_timing_cannot_be_replaced_by_hour_means():
+    """Aggregation sensitivity, never an original plan or an optimization saving."""
+    from datetime import timedelta
+
+    from eos_pv_helper.plan_actual import stamp
+
+    quarter, hour = saved(count=96, seconds=900), saved()
+    # Both have 6 kWh over exactly 24 h and identical hold controls. Only the
+    # hourly representation loses the known within-hour load/price alignment.
+    quarter["parameters"]["ems"].update(
+        total_load=[250, 0, 0, 0]*24,
+        electricity_price_per_wh=[.0001, .0002, .0003, .0004]*24)
+    hour["parameters"]["ems"].update(total_load=[250]*24,
+        electricity_price_per_wh=[.00025]*24)
+    runs, accounts = [], []
+    for original in (quarter, hour):
+        # Keep the hand-calculated synthetic response consistent with its
+        # synthetic inputs; the existing admission checks stay unchanged.
+        ems = original["parameters"]["ems"]
+        cash = [energy*price for energy, price in zip(
+            ems["total_load"], ems["electricity_price_per_wh"], strict=True)]
+        original["result"].update(electricity_price=ems["electricity_price_per_wh"].copy(),
+            grid_consumption_wh_per_hour=ems["total_load"].copy(), costs_per_hour=cash,
+            total_costs=sum(cash), total_balance=sum(cash))
+        data = cost.project(original)
+        run = native.simulate(data, baseline=False, load_scale=1)
+        runs.append(run)
+        accounts.append(cost.account(run, data["terminal_curve"]))
+        assert sum(s["grid_import_wh"] for s in run["slots"]) == 6000
+        assert all(s["grid_import_wh"] == s["load_wh"] for s in run["slots"])
+        assert all(s["grid_export_wh"] == s["battery_charge_dc_wh"] ==
+                   s["battery_discharge_dc_wh"] == s["losses_wh"] == 0 for s in run["slots"])
+        assert run["end_soc_percent"] == 40
+        assert run["engine"]["optimizer_invoked"] is False
+    assert accounts[0]["grid_cost_eur"] == pytest.approx(.60)
+    assert accounts[1]["grid_cost_eur"] == pytest.approx(1.50)
+    assert accounts[0]["terminal_credit_eur"] == accounts[1]["terminal_credit_eur"]
+    assert accounts[1]["adjusted_cost_eur"]-accounts[0]["adjusted_cost_eur"] == pytest.approx(.90)
+    start = stamp(quarter["start_solution_datetime"])
+    assert [stamp(s["start_utc"]) for s in runs[0]["slots"]] == [
+        start+timedelta(seconds=900*i) for i in range(96)]
 
 
 def test_pv_surplus_reference_charges_and_no_grid_charge():

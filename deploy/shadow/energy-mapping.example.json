@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "data_kind": "measured",
+  "tariff_basis": "retail_final_eur_kwh",
+  "grid_cost_scope": "energy_import_only",
+  "timezone": "Europe/Berlin",
+  "naive_local_time_acknowledged": false,
+  "interval_seconds": 900,
+  "site_balance_tolerance_wh": 12.5,
+  "load_components": [
+    "house_wh",
+    "heatpump_wh",
+    "vehicle_barn_wh"
+  ],
+  "excluded_entities": [
+    "sensor.evcc_m_tec_evcc_charge_power"
+  ],
+  "metrics": {
+    "house_wh": {
+      "covers": [
+        "house_without_heatpump_or_barn_ev"
+      ],
+      "sources": [
+        {
+          "entity_id": "evcc:home:home:energy",
+          "kind": "interval",
+          "unit": "kWh",
+          "basis": "ac_bus"
+        }
+      ]
+    },
+    "heatpump_wh": {
+      "covers": [
+        "mtec_heatpump"
+      ],
+      "sources": [
+        {
+          "entity_id": "evcc:loadpoint:Heatpump:energy",
+          "kind": "interval",
+          "unit": "kWh",
+          "basis": "ac_bus"
+        }
+      ]
+    },
+    "vehicle_barn_wh": {
+      "covers": [
+        "barn_ev"
+      ],
+      "sources": [
+        {
+          "entity_id": "evcc:loadpoint:Barn:energy",
+          "kind": "interval",
+          "unit": "kWh",
+          "basis": "ac_bus"
+        }
+      ]
+    },
+    "base_pv_wh": {
+      "sources": [
+        {
+          "entity_id": "evcc:pv:PV:energy",
+          "kind": "interval",
+          "unit": "kWh",
+          "basis": "ac_bus"
+        }
+      ]
+    },
+    "grid_import_wh": {
+      "sources": [
+        {
+          "entity_id": "evcc:grid:grid:energy",
+          "kind": "interval",
+          "unit": "kWh",
+          "basis": "ac_bus"
+        }
+      ]
+    },
+    "grid_export_wh": {
+      "sources": [
+        {
+          "entity_id": "evcc:grid:grid:returnEnergy",
+          "kind": "interval",
+          "unit": "kWh",
+          "basis": "ac_bus"
+        }
+      ]
+    },
+    "battery_charge_wh": {
+      "sources": [
+        {
+          "entity_id": "evcc:battery:Battery:returnEnergy",
+          "kind": "interval",
+          "unit": "kWh",
+          "basis": "ac_bus"
+        }
+      ]
+    },
+    "battery_discharge_wh": {
+      "sources": [
+        {
+          "entity_id": "evcc:battery:Battery:energy",
+          "kind": "interval",
+          "unit": "kWh",
+          "basis": "ac_bus"
+        }
+      ]
+    },
+    "grid_cost_eur": {
+      "sources": [
+        {
+          "entity_id": "evcc:grid:grid:cost",
+          "kind": "interval",
+          "unit": "EUR",
+          "basis": "ac_bus"
+        }
+      ]
+    },
+    "soc_percent": {
+      "sources": [
+        {
+          "entity_id": "capture:verified_soc",
+          "kind": "state",
+          "unit": "%",
+          "max_age_seconds": 60
+        }
+      ]
+    },
+    "export_eur_kwh": {
+      "sources": [
+        {
+          "entity_id": "configured.feed_in_tariff",
+          "kind": "interval",
+          "unit": "EUR/kWh"
+        }
+      ]
+    },
+    "import_eur_kwh": {
+      "sources": [
+        {
+          "entity_id": "evcc:tariff:grid",
+          "kind": "interval",
+          "unit": "EUR/kWh"
+        }
+      ]
+    }
+  }
+}
